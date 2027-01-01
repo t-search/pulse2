@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pulse2</title>
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?2">
 <link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Pulse2">
 <meta name="theme-color" content="#f3f5f8">
@@ -31,7 +31,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--sys);outline-of
 .avg .v{font-size:38px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .avg .v i,.row .v i{font-style:normal;font-weight:400;color:#a8b1be;margin:0 4px}
 .avg .p{font-size:15px;color:var(--sub);min-width:52px;text-align:right}
-.btn{display:block;width:100%;height:52px;border-radius:14px;background:var(--main);color:#fff;font-size:17px;font-weight:600;margin-top:12px}
+.btn{display:block;width:100%;height:52px;border-radius:14px;background:#5b9ae6;color:#fff;font-size:17px;font-weight:600;margin-top:12px}
 .btn:disabled{opacity:.3}
 .two{display:flex;gap:8px}.two .btn{flex:1}
 .btn.g{background:#e6eaf0;color:var(--ink)}
@@ -61,6 +61,18 @@ nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid 
 nav div{display:flex;max-width:430px;margin:0 auto}
 nav button{flex:1;height:56px;font-size:14px;color:var(--sub)}
 nav button[aria-current=page]{color:var(--sys);font-weight:700}
+.btn.del{color:#b3261e}
+.two .x{flex:0 0 56px}
+.x svg{width:20px;height:20px;margin:0 auto}
+.from span{font-size:16px;padding-right:6px}
+textarea{display:block;width:100%;margin-top:10px;border:0;border-radius:12px;background:var(--bg);padding:12px;font:inherit;font-size:16px;line-height:1.5;color:inherit;resize:none}
+textarea:focus-visible{outline:2px solid var(--sys);outline-offset:1px}
+textarea::placeholder{color:#8591a1}
+.rxh{font-size:14px;font-weight:600;color:var(--sub);margin:18px 4px 8px}
+.rx{display:block;width:100%;text-align:left;background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.rx .k{font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums}
+.rx.cur .k{color:var(--sys);font-weight:600}
+.rx .c{font-size:17px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
 .foot{margin-top:28px}
 .ver{text-align:center;font-size:13px;color:var(--sub);margin-top:14px}
 #toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--main);color:#fff;font-size:14px;padding:11px 18px;border-radius:22px;white-space:nowrap}
@@ -77,8 +89,7 @@ nav button[aria-current=page]{color:var(--sys);font-weight:700}
     <div class="grid" id="grid"></div>
     <div class="avg"><span class="l" id="al">平均</span><span class="v" id="av"></span><span class="p" id="ap"></span></div>
     <div class="err" id="er" role="alert"></div>
-    <button class="btn" id="save" disabled>記録する</button>
-    <div class="two" id="ed" hidden><button type="button" class="btn g" id="del">削除</button><button type="button" class="btn g" id="cancel">やめる</button></div>
+    <div class="two"><button class="btn" id="save" disabled>記録する</button><button type="button" class="btn g del" id="del" hidden>削除</button><button type="button" class="btn g x" id="cancel" aria-label="やめる" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
   </form>
   <div id="today"></div>
 </section>
@@ -93,19 +104,32 @@ nav button[aria-current=page]{color:var(--sys);font-weight:700}
   <input type="file" id="rf" accept=".json,application/json" hidden>
   <div class="ver" id="ver"></div>
 </section>
+<section id="s-rx" hidden>
+  <form class="card" id="rxf" autocomplete="off" novalidate>
+    <div class="seg" id="rxk"><button type="button" data-k="">血圧の薬</button><button type="button" data-k="o">ほかの薬</button></div>
+    <div class="when from"><input type="date" id="rxd" aria-label="開始日"><span>から</span></div>
+    <textarea id="rxt" rows="3" maxlength="500" placeholder="薬の名前・量・飲み方" aria-label="薬の内容"></textarea>
+    <div class="err" id="rxe" role="alert"></div>
+    <div class="two"><button class="btn" id="rxs" disabled>記録する</button><button type="button" class="btn g del" id="rxdel" hidden>削除</button><button type="button" class="btn g x" id="rxx" aria-label="やめる" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+  </form>
+  <div id="rxl"></div>
+</section>
 </main>
 <div id="toast" role="status"></div>
-<nav><div><button data-s="rec">記録</button><button data-s="graph">グラフ</button><button data-s="list">一覧</button></div></nav>
+<nav><div><button data-s="rec">記録</button><button data-s="graph">グラフ</button><button data-s="list">一覧</button><button data-s="rx">薬</button></div></nav>
 <script>
-const VER='2027.01.01';
+const VER='2027.01.01b';
 const KEY='bp_note_v1',$=q=>document.getElementById(q),p2=n=>String(n).padStart(2,'0');
 // 1件 = {id, at:"2027-01-01T09:00", r:[[上,下,脈],[上,下,脈]]}  測った値をそのまま保存し、平均は表示の時に出す
 // 薬は1日に1つ。{"2027-01-01":1}
 const MED='bp_note_med_v1';
-let med={},data=[],edit=null,touched=false,range=7,tab='rec',saveOK=true;
+// 薬の内容は「この日から」だけ記録。次の記録の前の日まで続く。[{id, from:"2027-01-01", text, kind}]  kind は "o"＝ほかの薬、""＝血圧の薬。期間は種類ごとに数える
+const RX='bp_note_rx_v1';
+let rx=[],rxEdit=null,rxKind='',med={},data=[],edit=null,touched=false,range=7,tab='rec',saveOK=true;
 try{data=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
 try{med=JSON.parse(localStorage.getItem(MED))||{}}catch(e){}
-const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem(MED,JSON.stringify(med));saveOK=true}catch(e){saveOK=false}};
+try{rx=JSON.parse(localStorage.getItem(RX))||[]}catch(e){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem(MED,JSON.stringify(med));localStorage.setItem(RX,JSON.stringify(rx));saveOK=true}catch(e){saveOK=false}};
 const mean=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
 const avg=r=>[0,1,2].map(i=>mean(r.map(x=>x[i]).filter(x=>x!=null)));
 const bp=a=>`${a[0]??'–'}<i>/</i>${a[1]??'–'}`;
@@ -124,7 +148,7 @@ function calc(){
   const full=used.length>0&&ok.length===used.length&&$('d').value&&$('t').value;
   $('save').disabled=!full;$('er').textContent='';return full?used:null;
 }
-function clear(){inp.forEach(i=>i.value='');edit=null;touched=false;now();$('ed').hidden=true;$('save').textContent='記録する';calc()}
+function clear(){inp.forEach(i=>i.value='');edit=null;touched=false;now();$('del').hidden=$('cancel').hidden=true;$('save').textContent='記録する';calc()}
 inp.forEach((i,k)=>{
   i.addEventListener('input',()=>{
     i.value=i.value.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/\D/g,'').slice(0,3);
@@ -152,7 +176,7 @@ $('del').onclick=()=>{if(confirm('この記録を削除しますか？')){data=d
 function open(id){
   const x=data.find(y=>y.id===id);clear();edit=id;[$('d').value,$('t').value]=x.at.split('T');
   x.r.forEach((r,n)=>r.forEach((v,i)=>inp[n*3+i].value=v??''));
-  $('save').textContent='保存する';$('ed').hidden=false;calc();go('rec');scrollTo(0,0);
+  $('save').textContent='保存';$('del').hidden=$('cancel').hidden=false;calc();go('rec');scrollTo(0,0);
 }
 const row=x=>{const a=avg(x.r);return `<button class="row" data-id="${x.id}"><span class="t">${x.at.slice(11)}</span><span class="v">${bp(a)}</span><span class="p">${a[2]!=null?'脈 '+a[2]:''}</span></button>`};
 function days(keys){
@@ -198,16 +222,46 @@ function draw(){
   const ks=[...new Set([...data.map(x=>x.at.slice(0,10)),...Object.keys(med)])].sort().reverse();
   $('lst').innerHTML=ks.length?days(ks):'<div class="empty">まだ記録がありません</div>';
   if(tab==='graph')graph();
+  rxDraw();
 }
-function go(s){tab=s;['rec','graph','list'].forEach(x=>$('s-'+x).hidden=x!==s);
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`};
+const ymd=k=>k.split('-').map(Number).join('/');
+function rxSeg(k){rxKind=k;document.querySelectorAll('#rxk button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));$('rxe').textContent=''}
+$('rxk').onclick=e=>{const k=e.target.dataset.k;if(k!==undefined)rxSeg(k)};
+function rxCalc(){$('rxs').disabled=!($('rxd').value&&$('rxt').value.trim());$('rxe').textContent=''}
+function rxClear(){rxEdit=null;$('rxd').value=today();$('rxt').value='';$('rxs').textContent='記録する';$('rxdel').hidden=$('rxx').hidden=true;rxCalc()}
+function rxDraw(){
+  const t=today(),out=[];
+  [['','血圧の薬'],['o','ほかの薬']].forEach(([kind,name])=>{
+    const L=rx.filter(x=>(x.kind||'')===kind).sort((a,b)=>a.from<b.from?1:-1),cur=L.find(x=>x.from<=t);
+    if(!L.length)return;
+    const h=document.createElement('h2');h.className='rxh';h.textContent=name;out.push(h);
+    L.forEach((x,i)=>{
+      const b=document.createElement('button'),k=document.createElement('div'),c=document.createElement('div');
+      let end='';if(i){const d=new Date(L[i-1].from+'T00:00');d.setDate(d.getDate()-1);end=`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`}
+      b.className='rx'+(x===cur?' cur':'');k.className='k';c.className='c';k.textContent=ymd(x.from)+(end?' 〜 '+end:' から');c.textContent=x.text;
+      b.append(k,c);b.onclick=()=>{rxEdit=x.id;rxSeg(kind);$('rxd').value=x.from;$('rxt').value=x.text;$('rxs').textContent='保存';$('rxdel').hidden=$('rxx').hidden=false;rxCalc();scrollTo(0,0)};out.push(b)});
+  });
+  $('rxl').replaceChildren(...out);
+}
+['rxd','rxt'].forEach(i=>$(i).addEventListener('input',rxCalc));
+$('rxf').addEventListener('submit',e=>{
+  e.preventDefault();if($('rxs').disabled)return;const from=$('rxd').value,text=$('rxt').value.trim();
+  if(rx.some(x=>x.from===from&&(x.kind||'')===rxKind&&x.id!==rxEdit)){$('rxe').textContent='この日からの薬は記録済みです';return}
+  if(rxEdit)Object.assign(rx.find(x=>x.id===rxEdit),{from,text,kind:rxKind});else rx.push({id:Date.now().toString(36),from,text,kind:rxKind});
+  store();document.activeElement.blur();rxClear();rxDraw();if(!saveOK)$('rxe').textContent='この画面では保存が残りません';
+});
+$('rxx').onclick=rxClear;
+$('rxdel').onclick=()=>{if(confirm('この薬の記録を削除しますか？')){rx=rx.filter(x=>x.id!==rxEdit);store();rxClear();rxDraw()}};
+function go(s){tab=s;['rec','graph','list','rx'].forEach(x=>$('s-'+x).hidden=x!==s);
   document.querySelectorAll('nav button').forEach(b=>b.dataset.s===s?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));draw()}
-document.querySelector('nav').onclick=e=>{const s=e.target.dataset.s;if(s){if(edit)clear();go(s);scrollTo(0,0)}};
+document.querySelector('nav').onclick=e=>{const s=e.target.dataset.s;if(s){if(edit)clear();if(rxEdit||s!=='rx')rxClear();go(s);scrollTo(0,0)}};
 
 let tt;const toast=m=>{$('toast').textContent=m;clearTimeout(tt);tt=setTimeout(()=>$('toast').textContent='',2600)};
 $('ver').textContent='ver '+VER;
 // バックアップ：血圧と薬を1つのファイルに。名前は日付なしの決まった名前（Wandery と同じ形）
 $('bk').onclick=()=>{
-  const blob=new Blob([JSON.stringify({app:'pulse2',v:1,data,med})],{type:'application/json'}),name='pulse2-backup.json';
+  const blob=new Blob([JSON.stringify({app:'pulse2',v:2,data,med,rx})],{type:'application/json'}),name='pulse2-backup.json';
   try{const f=new File([blob],name,{type:'application/json'});
     if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).then(()=>toast('保存しました')).catch(e=>{if(!e||e.name!=='AbortError')toast('保存できませんでした')});return}
   }catch(e){}
@@ -222,16 +276,17 @@ $('rf').onchange=async()=>{
   const num=v=>v===null||typeof v==='number'&&isFinite(v);
   const ok=x&&x.app==='pulse2'&&Array.isArray(x.data)&&x.med&&typeof x.med==='object'&&!Array.isArray(x.med)
     &&x.data.every(y=>y&&/^\w+$/.test(y.id)&&/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(y.at)&&Array.isArray(y.r)&&y.r.length>0&&y.r.length<3&&y.r.every(q=>Array.isArray(q)&&q.length===3&&q.every(num)&&q[0]!==null&&q[1]!==null))
+    &&(x.rx===undefined||Array.isArray(x.rx)&&x.rx.every(y=>y&&/^\w+$/.test(y.id)&&/^\d{4}-\d\d-\d\d$/.test(y.from)&&typeof y.text==='string'&&[undefined,'','o'].includes(y.kind)))
     &&Object.keys(x.med).every(k=>/^\d{4}-\d\d-\d\d$/.test(k));
   if(!ok){toast('Pulse2 のバックアップではありません');return}
-  if((data.length||Object.keys(med).length)&&!confirm('いまの記録を、このバックアップの内容に置き換えますか？'))return;
-  data=x.data;med=x.med;store();clear();draw();toast(saveOK?'復元しました':'保存できませんでした');
+  if((data.length||Object.keys(med).length||rx.length)&&!confirm('いまの記録を、このバックアップの内容に置き換えますか？'))return;
+  data=x.data;med=x.med;if(x.rx)rx=x.rx;store();clear();rxClear();draw();toast(saveOK?'復元しました':'保存できませんでした');
 };
-clear();go('rec');
+clear();rxSeg('');rxClear();go('rec');
 // 立ち上げるたび（裏から戻った時も）GitHub の新しい版を確かめる。新しければ、入力中でない時に切り替える
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
   const had=!!navigator.serviceWorker.controller;let fresh=false;
-  const swap=()=>{if(fresh&&!edit&&inp.every(i=>!i.value))location.reload()};
+  const swap=()=>{if(fresh&&!edit&&!rxEdit&&!$('rxt').value&&inp.every(i=>!i.value))location.reload()};
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(g=>{
     const chk=()=>g.update().catch(()=>{});chk();
     document.addEventListener('visibilitychange',()=>{if(!document.hidden){swap();chk()}});

@@ -1,6 +1,6 @@
 // Pulse2 service worker
 // 公開のたびに、下のバージョン番号を上げる
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'pulse2-' + VERSION;
 const FILES = ['./', 'index.html', 'manifest.json', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'];
 
