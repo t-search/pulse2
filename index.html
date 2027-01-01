@@ -118,7 +118,7 @@ textarea::placeholder{color:#8591a1}
 <div id="toast" role="status"></div>
 <nav><div><button data-s="rec">記録</button><button data-s="graph">グラフ</button><button data-s="list">一覧</button><button data-s="rx">薬</button></div></nav>
 <script>
-const VER='2027.01.01b';
+const VER='2027.01.01c';
 const KEY='bp_note_v1',$=q=>document.getElementById(q),p2=n=>String(n).padStart(2,'0');
 // 1件 = {id, at:"2027-01-01T09:00", r:[[上,下,脈],[上,下,脈]]}  測った値をそのまま保存し、平均は表示の時に出す
 // 薬は1日に1つ。{"2027-01-01":1}
@@ -191,28 +191,40 @@ function graph(){
   document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===range));
   const s=new Date();s.setHours(0,0,0,0);s.setDate(s.getDate()-range+1);
   const L=data.filter(x=>!range||ms(x.at)>=s.getTime()).map(x=>({at:x.at,t:ms(x.at),a:avg(x.r)}));
-  const g=[0,1,2].map(i=>mean(L.map(x=>x.a[i]).filter(v=>v!=null)));
+  // 期間の平均：まず1日ごとに平均し、それを日数で平均する（たくさん測った日に引っ張られないように）
+  const byDay={};L.forEach(x=>(byDay[x.at.slice(0,10)]??=[]).push(x.a));
+  const g=[0,1,2].map(i=>mean(Object.values(byDay).map(v=>v.map(a=>a[i]).filter(z=>z!=null)).filter(q=>q.length).map(q=>q.reduce((a,b)=>a+b,0)/q.length)));
   $('gv').innerHTML=bp(g);$('gp').textContent=g[2]!=null?'脈 '+g[2]:'';$('tip').textContent='';
   if(!L.length){$('ch').innerHTML='<div class="empty">まだ記録がありません</div>';return}
-  const W=340,H=230,l=30,r=10,t=8,b=24,all=L.flatMap(x=>[x.a[0],x.a[1]]);
-  const lo=Math.min(60,Math.floor(Math.min(...all)/20)*20),hi=Math.max(160,Math.ceil(Math.max(...all)/20)*20);
+  const W=340,H=280,l=30,r=10,t=8,b=38,all=L.flatMap(x=>[x.a[0],x.a[1]]);
+  const top=Math.max(...all),lo=Math.min(50,Math.floor(Math.min(...all)/50)*50),hi=top>220?Math.ceil(top/50)*50:220;
   const e=new Date();e.setHours(24,0,0,0);
   const f=new Date(L[0].t);f.setHours(0,0,0,0);
   const x0=range?s.getTime():f.getTime(),x1=Math.max(e.getTime(),L.at(-1).t);
   const X=v=>l+(v-x0)/(x1-x0)*(W-l-r),Y=v=>t+(hi-v)/(hi-lo)*(H-t-b);
   let o='';
-  for(let v=lo;v<=hi;v+=20)o+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e2e7ee"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+  const tk=[];for(let v=lo;v<=hi;v+=50)tk.push(v);if(tk.at(-1)!==hi)tk.push(hi);
+  for(const v of tk)o+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" ${v===150?'stroke="#d3323b" stroke-width="1.5"':'stroke="#e2e7ee"'}/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
   const n=Math.round((x1-x0)/864e5),st=Math.max(1,Math.ceil(n/7));
   for(let i=0;i<n;i+=st){const d=new Date(x0);d.setDate(d.getDate()+i);const nx=new Date(d);nx.setDate(nx.getDate()+1);o+=`<text x="${(X(d)+X(nx))/2}" y="${H-6}" text-anchor="middle">${d.getMonth()+1}/${d.getDate()}</text>`}
-  [['--sys',0],['--dia',1]].forEach(([c,i])=>{
-    o+=`<polyline fill="none" stroke="var(${c})" stroke-width="2" stroke-linejoin="round" points="${L.map(x=>X(x.t)+','+Y(x.a[i])).join(' ')}"/>`;
-    if(L.length<=40)o+=L.map(x=>`<circle cx="${X(x.t)}" cy="${Y(x.a[i])}" r="4" fill="var(${c})" stroke="#fff" stroke-width="1.5"/>`).join('');
-  });
+  // 薬を飲んだ日は、日付の上に緑の印
+  for(let i=0;i<n;i++){const d=new Date(x0);d.setDate(d.getDate()+i);if(!med[`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`])continue;
+    const nx=new Date(d);nx.setDate(nx.getDate()+1);o+=`<circle class="md" cx="${(X(d)+X(nx))/2}" cy="${H-26}" r="${Math.max(1,Math.min(4,(W-l-r)/n*.35))}" fill="#0b7f5c"/>`}
+  // 1日ごとに、いちばん低い値からいちばん高い値までを薄い帯で表し、その上に1日の平均を線でつなぐ
+  const days=new Map();L.forEach(x=>{const k=x.at.slice(0,10);days.has(k)||days.set(k,[]);days.get(k).push(x.a)});
+  const bw=Math.max(1.6,Math.min(12,(W-l-r)/n*.7));
+  const D=[...days].map(([k,v])=>{const d=new Date(k+'T00:00'),nx=new Date(d);nx.setDate(nx.getDate()+1);
+    const rg=i=>{const q=v.map(z=>z[i]);return [Math.min(...q),Math.max(...q)]};return {k,d,x:(X(d)+X(nx))/2,s:rg(0),d2:rg(1),ms:mean(v.map(z=>z[0])),md:mean(v.map(z=>z[1]))}});
+  [['--sys','s','ms'],['--dia','d2','md']].forEach(([c,i,mi])=>{o+=D.map(z=>{
+    const y1=Y(z[i][1]),y2=Y(z[i][0]),h=Math.max(bw,y2-y1);
+    return `<rect class="rg" x="${z.x-bw/2}" y="${(y1+y2)/2-h/2}" width="${bw}" height="${h}" rx="${bw/2}" fill="var(${c})" fill-opacity=".28"/>`}).join('');
+    o+=`<polyline fill="none" stroke="var(${c})" stroke-width="2" stroke-linejoin="round" points="${D.map(z=>z.x+','+Y(z[mi])).join(' ')}"/>`;
+    if(D.length<=10)o+=D.map(z=>`<circle cx="${z.x}" cy="${Y(z[mi])}" r="4" fill="var(${c})" stroke="#fff" stroke-width="1.5"/>`).join('')});
   $('ch').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="血圧の推移"><line id="cx" y1="${t}" y2="${H-b}" stroke="#8b95a5" visibility="hidden"/>${o}</svg>`;
   const sv=$('ch').firstChild,pick=ev=>{const q=sv.getBoundingClientRect(),m=(ev.clientX-q.left)/q.width*W;
-    const k=L.reduce((a,c)=>Math.abs(X(c.t)-m)<Math.abs(X(a.t)-m)?c:a),c=$('cx');
-    c.setAttribute('x1',X(k.t));c.setAttribute('x2',X(k.t));c.setAttribute('visibility','visible');
-    const d=new Date(k.t);$('tip').innerHTML=`${d.getMonth()+1}/${d.getDate()} ${k.at.slice(11)}　<b>${k.a[0]} / ${k.a[1]}</b>${k.a[2]!=null?'　脈 '+k.a[2]:''}`};
+    const k=D.reduce((a,c)=>Math.abs(c.x-m)<Math.abs(a.x-m)?c:a),c=$('cx'),f=q=>q[0]===q[1]?q[0]:q[0]+'〜'+q[1];
+    c.setAttribute('x1',k.x);c.setAttribute('x2',k.x);c.setAttribute('visibility','visible');
+    $('tip').innerHTML=`${k.d.getMonth()+1}/${k.d.getDate()}　上 <b>${f(k.s)}</b>　下 <b>${f(k.d2)}</b>${med[k.k]?'　薬 ✓':''}`};
   sv.onpointerdown=pick;sv.onpointermove=pick;
 }
 $('seg').onclick=e=>{if(e.target.dataset.r){range=+e.target.dataset.r;graph()}};
