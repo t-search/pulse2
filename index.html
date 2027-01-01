@@ -52,10 +52,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--sys);outline-of
 .seg{display:flex;background:#e6eaf0;border-radius:12px;padding:3px;margin-bottom:12px}
 .seg button{flex:1;height:38px;border-radius:10px;font-size:14px;color:var(--sub)}
 .seg button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:600}
-.legend{display:flex;gap:16px;font-size:13px;color:var(--sub);margin-bottom:6px}
-.legend span:before{content:"";display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--c)}
 .tip{height:22px;font-size:14px;text-align:center;font-variant-numeric:tabular-nums;margin-top:6px}
 svg{display:block;width:100%;height:auto;touch-action:pan-y}
+svg.tri{display:inline-block;width:14px;height:14px;vertical-align:-1px}
 svg text{font-size:11px;fill:var(--sub)}
 nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav div{display:flex;max-width:430px;margin:0 auto}
@@ -94,9 +93,9 @@ textarea::placeholder{color:#8591a1}
   <div id="today"></div>
 </section>
 <section id="s-graph" hidden>
-  <div class="seg" id="seg"><button data-r="7">7日</button><button data-r="30">30日</button><button data-r="0">全部</button></div>
+  <div class="seg" id="seg"><button data-r="7">7日</button><button data-r="30">30日</button></div>
   <div class="card"><div class="avg" style="border:0;margin:0;padding:0"><span class="l">期間の平均</span><span class="v" id="gv"></span><span class="p" id="gp"></span></div></div>
-  <div class="card"><div class="legend"><span style="--c:var(--sys)">上</span><span style="--c:var(--dia)">下</span></div><div id="ch"></div><div class="tip" id="tip"></div></div>
+  <div class="card"><div id="ch"></div><div class="tip" id="tip"></div></div>
 </section>
 <section id="s-list" hidden>
   <div id="lst"></div>
@@ -118,7 +117,7 @@ textarea::placeholder{color:#8591a1}
 <div id="toast" role="status"></div>
 <nav><div><button data-s="rec">記録</button><button data-s="graph">グラフ</button><button data-s="list">一覧</button><button data-s="rx">薬</button></div></nav>
 <script>
-const VER='2027.01.01c';
+const VER='2027.01.01d';
 const KEY='bp_note_v1',$=q=>document.getElementById(q),p2=n=>String(n).padStart(2,'0');
 // 1件 = {id, at:"2027-01-01T09:00", r:[[上,下,脈],[上,下,脈]]}  測った値をそのまま保存し、平均は表示の時に出す
 // 薬は1日に1つ。{"2027-01-01":1}
@@ -136,7 +135,10 @@ const bp=a=>`${a[0]??'–'}<i>/</i>${a[1]??'–'}`;
 const ms=at=>new Date(at).getTime();
 const dayName=at=>{const d=new Date(at);return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`};
 
-$('grid').innerHTML='<span></span><span class="h">上</span><span class="h">下</span><span class="h">脈拍</span>'+[1,2].map(n=>`<span class="n">${n}回目</span>`+['上','下','脈拍'].map(l=>`<input inputmode="numeric" maxlength="3" aria-label="${n}回目 ${l}">`).join('')).join('');
+// 画面では、上（最高血圧）を△、下（最低血圧）を▽で表す
+const tri=(c,n,d)=>`<svg class="tri" viewBox="0 0 14 14" role="img" aria-label="${n}"><path d="${d}" fill="#fff" stroke="var(${c})" stroke-width="2" stroke-linejoin="round"/></svg>`;
+const UP=tri('--sys','上','M1.5 11.5H12.5L7 2Z'),DN=tri('--dia','下','M1.5 2.5H12.5L7 12Z');
+$('grid').innerHTML='<span></span><span class="h">'+UP+'</span><span class="h">'+DN+'</span><span class="h">脈拍</span>'+[1,2].map(n=>`<span class="n">${n}回目</span>`+['上','下','脈拍'].map(l=>`<input inputmode="numeric" maxlength="3" aria-label="${n}回目 ${l}">`).join('')).join('');
 const inp=[...$('grid').querySelectorAll('input')];
 
 function now(){const d=new Date();$('d').value=`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;$('t').value=`${p2(d.getHours())}:${p2(d.getMinutes())}`}
@@ -195,7 +197,7 @@ function graph(){
   const byDay={};L.forEach(x=>(byDay[x.at.slice(0,10)]??=[]).push(x.a));
   const g=[0,1,2].map(i=>mean(Object.values(byDay).map(v=>v.map(a=>a[i]).filter(z=>z!=null)).filter(q=>q.length).map(q=>q.reduce((a,b)=>a+b,0)/q.length)));
   $('gv').innerHTML=bp(g);$('gp').textContent=g[2]!=null?'脈 '+g[2]:'';$('tip').textContent='';
-  if(!L.length){$('ch').innerHTML='<div class="empty">まだ記録がありません</div>';return}
+  if(!L.length){$('ch').innerHTML='<div class="empty">この期間の記録はありません</div>';return}
   const W=340,H=280,l=30,r=10,t=8,b=38,all=L.flatMap(x=>[x.a[0],x.a[1]]);
   const top=Math.max(...all),lo=Math.min(50,Math.floor(Math.min(...all)/50)*50),hi=top>220?Math.ceil(top/50)*50:220;
   const e=new Date();e.setHours(24,0,0,0);
@@ -219,12 +221,14 @@ function graph(){
     const y1=Y(z[i][1]),y2=Y(z[i][0]),h=Math.max(bw,y2-y1);
     return `<rect class="rg" x="${z.x-bw/2}" y="${(y1+y2)/2-h/2}" width="${bw}" height="${h}" rx="${bw/2}" fill="var(${c})" fill-opacity=".28"/>`}).join('');
     o+=`<polyline fill="none" stroke="var(${c})" stroke-width="2" stroke-linejoin="round" points="${D.map(z=>z.x+','+Y(z[mi])).join(' ')}"/>`;
-    if(D.length<=10)o+=D.map(z=>`<circle cx="${z.x}" cy="${Y(z[mi])}" r="4" fill="var(${c})" stroke="#fff" stroke-width="1.5"/>`).join('')});
+    // 1日の平均は、上は青い点、下は赤い点。日数が多い時は小さくするが、どの期間でも必ず付ける
+    const q=Math.max(1.6,Math.min(4,(W-l-r)/n*.32));
+    o+=D.map(z=>`<circle class="mk" cx="${z.x}" cy="${Y(z[mi])}" r="${q}" fill="${i==='s'?'var(--sys)':'#d3323b'}"/>`).join('')});
   $('ch').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="血圧の推移"><line id="cx" y1="${t}" y2="${H-b}" stroke="#8b95a5" visibility="hidden"/>${o}</svg>`;
   const sv=$('ch').firstChild,pick=ev=>{const q=sv.getBoundingClientRect(),m=(ev.clientX-q.left)/q.width*W;
     const k=D.reduce((a,c)=>Math.abs(c.x-m)<Math.abs(a.x-m)?c:a),c=$('cx'),f=q=>q[0]===q[1]?q[0]:q[0]+'〜'+q[1];
     c.setAttribute('x1',k.x);c.setAttribute('x2',k.x);c.setAttribute('visibility','visible');
-    $('tip').innerHTML=`${k.d.getMonth()+1}/${k.d.getDate()}　上 <b>${f(k.s)}</b>　下 <b>${f(k.d2)}</b>${med[k.k]?'　薬 ✓':''}`};
+    $('tip').innerHTML=`${k.d.getMonth()+1}/${k.d.getDate()}　${UP} <b>${f(k.s)}</b>　${DN} <b>${f(k.d2)}</b>${med[k.k]?'　薬 ✓':''}`};
   sv.onpointerdown=pick;sv.onpointermove=pick;
 }
 $('seg').onclick=e=>{if(e.target.dataset.r){range=+e.target.dataset.r;graph()}};
