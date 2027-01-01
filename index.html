@@ -64,14 +64,19 @@ nav button[aria-current=page]{color:var(--sys);font-weight:700}
 .two .x{flex:0 0 56px}
 .x svg{width:20px;height:20px;margin:0 auto}
 .from span{font-size:16px;padding-right:6px}
-textarea{display:block;width:100%;margin-top:10px;border:0;border-radius:12px;background:var(--bg);padding:12px;font:inherit;font-size:16px;line-height:1.5;color:inherit;resize:none}
-textarea:focus-visible{outline:2px solid var(--sys);outline-offset:1px}
-textarea::placeholder{color:#8591a1}
-.rxh{font-size:14px;font-weight:600;color:var(--sub);margin:18px 4px 8px}
-.rx{display:block;width:100%;text-align:left;background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:10px}
-.rx .k{font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums}
-.rx.cur .k{color:var(--sys);font-weight:600}
-.rx .c{font-size:17px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
+.f{display:flex;align-items:center;margin-top:8px}
+.f label{width:76px;flex:none;font-size:14px;color:var(--sub)}
+.f label.n{width:auto;margin:0 8px 0 16px}
+.f span{font-size:15px;margin-left:6px}
+.f input{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:44px;border:0;border-radius:12px;background:var(--bg);padding:0 12px;font-size:16px}
+.f #rxv,.f #rxc{text-align:center;padding:0 4px}
+.rx{position:relative;background:var(--card);border-radius:16px;margin-bottom:10px}
+.rx .e{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:16px}
+.rx .d{position:absolute;top:0;right:0;min-width:60px;height:44px;padding:0 14px 5px;text-align:right;font-size:14px;color:#b3261e}
+.rx .k{font-size:14px;color:var(--sys);font-weight:600;font-variant-numeric:tabular-nums}
+.rx .c{font-size:17px;line-height:1.5;overflow-wrap:anywhere;margin-top:4px}
+.rx .c b{font-weight:600;margin-right:10px}
+.rx .s{font-size:15px;line-height:1.5;color:var(--sub);overflow-wrap:anywhere}
 .foot{margin-top:28px}
 .ver{text-align:center;font-size:13px;color:var(--sub);margin-top:14px}
 #toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--main);color:#fff;font-size:14px;padding:11px 18px;border-radius:22px;white-space:nowrap}
@@ -107,7 +112,10 @@ textarea::placeholder{color:#8591a1}
   <form class="card" id="rxf" autocomplete="off" novalidate>
     <div class="seg" id="rxk"><button type="button" data-k="">血圧の薬</button><button type="button" data-k="o">ほかの薬</button></div>
     <div class="when from"><input type="date" id="rxd" aria-label="開始日"><span>から</span></div>
-    <textarea id="rxt" rows="3" maxlength="500" placeholder="薬の名前・量・飲み方" aria-label="薬の内容"></textarea>
+    <div class="f"><label for="rxn">名前</label><input id="rxn" maxlength="60"></div>
+    <div class="f"><label for="rxq">疾患</label><input id="rxq" maxlength="60"></div>
+    <div class="f"><label for="rxv">容量</label><input id="rxv" inputmode="decimal" maxlength="6"><span>mg</span><label class="n" for="rxc">錠数</label><input id="rxc" inputmode="decimal" maxlength="4"><span>錠</span></div>
+    <div class="f"><label for="rxw">タイミング</label><input id="rxw" maxlength="60"></div>
     <div class="err" id="rxe" role="alert"></div>
     <div class="two"><button class="btn" id="rxs" disabled>記録する</button><button type="button" class="btn g del" id="rxdel" hidden>削除</button><button type="button" class="btn g x" id="rxx" aria-label="やめる" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
   </form>
@@ -117,17 +125,18 @@ textarea::placeholder{color:#8591a1}
 <div id="toast" role="status"></div>
 <nav><div><button data-s="rec">記録</button><button data-s="graph">グラフ</button><button data-s="list">一覧</button><button data-s="rx">薬</button></div></nav>
 <script>
-const VER='2027.01.01d';
+const VER='2027.01.01e';
 const KEY='bp_note_v1',$=q=>document.getElementById(q),p2=n=>String(n).padStart(2,'0');
 // 1件 = {id, at:"2027-01-01T09:00", r:[[上,下,脈],[上,下,脈]]}  測った値をそのまま保存し、平均は表示の時に出す
 // 薬は1日に1つ。{"2027-01-01":1}
 const MED='bp_note_med_v1';
-// 薬の内容は「この日から」だけ記録。次の記録の前の日まで続く。[{id, from:"2027-01-01", text, kind}]  kind は "o"＝ほかの薬、""＝血圧の薬。期間は種類ごとに数える
+// 薬は [{id, from:"2027-01-01", kind, name, ill, dose, cnt, when}]  kind は "o"＝ほかの薬、""＝血圧の薬
+// 01d までの、項目に分かれていない薬の記録は使わない
 const RX='bp_note_rx_v1';
 let rx=[],rxEdit=null,rxKind='',med={},data=[],edit=null,touched=false,range=7,tab='rec',saveOK=true;
 try{data=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
 try{med=JSON.parse(localStorage.getItem(MED))||{}}catch(e){}
-try{rx=JSON.parse(localStorage.getItem(RX))||[]}catch(e){}
+try{rx=(JSON.parse(localStorage.getItem(RX))||[]).filter(x=>x.name)}catch(e){}
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem(MED,JSON.stringify(med));localStorage.setItem(RX,JSON.stringify(rx));saveOK=true}catch(e){saveOK=false}};
 const mean=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
 const avg=r=>[0,1,2].map(i=>mean(r.map(x=>x[i]).filter(x=>x!=null)));
@@ -242,33 +251,33 @@ function draw(){
 }
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`};
 const ymd=k=>k.split('-').map(Number).join('/');
-function rxSeg(k){rxKind=k;document.querySelectorAll('#rxk button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));$('rxe').textContent=''}
+function rxSeg(k){rxKind=k;document.querySelectorAll('#rxk button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));$('rxe').textContent='';rxDraw()}
 $('rxk').onclick=e=>{const k=e.target.dataset.k;if(k!==undefined)rxSeg(k)};
-function rxCalc(){$('rxs').disabled=!($('rxd').value&&$('rxt').value.trim());$('rxe').textContent=''}
-function rxClear(){rxEdit=null;$('rxd').value=today();$('rxt').value='';$('rxs').textContent='記録する';$('rxdel').hidden=$('rxx').hidden=true;rxCalc()}
+const RXF={name:'rxn',ill:'rxq',dose:'rxv',cnt:'rxc',when:'rxw'},rxGet=()=>Object.fromEntries(Object.entries(RXF).map(([k,i])=>[k,$(i).value.trim()]));
+// 容量（mg）と錠数は数字だけ。全角は半角に直す
+['rxv','rxc'].forEach(i=>$(i).addEventListener('input',()=>{$(i).value=$(i).value.replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/[。,、]/g,'.').replace(/[^\d.]/g,'')}));
+function rxCalc(){$('rxs').disabled=!($('rxd').value&&$('rxn').value.trim());$('rxe').textContent=''}
+function rxClear(){rxEdit=null;$('rxd').value=today();Object.values(RXF).forEach(i=>$(i).value='');$('rxs').textContent='記録する';$('rxdel').hidden=$('rxx').hidden=true;rxCalc()}
+// 同じ日からでも何件でも書ける。選んでいるタブの方だけを出す
 function rxDraw(){
-  const t=today(),out=[];
-  [['','血圧の薬'],['o','ほかの薬']].forEach(([kind,name])=>{
-    const L=rx.filter(x=>(x.kind||'')===kind).sort((a,b)=>a.from<b.from?1:-1),cur=L.find(x=>x.from<=t);
-    if(!L.length)return;
-    const h=document.createElement('h2');h.className='rxh';h.textContent=name;out.push(h);
-    L.forEach((x,i)=>{
-      const b=document.createElement('button'),k=document.createElement('div'),c=document.createElement('div');
-      let end='';if(i){const d=new Date(L[i-1].from+'T00:00');d.setDate(d.getDate()-1);end=`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`}
-      b.className='rx'+(x===cur?' cur':'');k.className='k';c.className='c';k.textContent=ymd(x.from)+(end?' 〜 '+end:' から');c.textContent=x.text;
-      b.append(k,c);b.onclick=()=>{rxEdit=x.id;rxSeg(kind);$('rxd').value=x.from;$('rxt').value=x.text;$('rxs').textContent='保存';$('rxdel').hidden=$('rxx').hidden=false;rxCalc();scrollTo(0,0)};out.push(b)});
-  });
-  $('rxl').replaceChildren(...out);
+  $('rxl').replaceChildren(...rx.filter(x=>(x.kind||'')===rxKind).sort((a,b)=>b.from.localeCompare(a.from)).map(x=>{
+    const w=document.createElement('div'),b=document.createElement('button'),k=document.createElement('div'),c=document.createElement('div'),d=document.createElement('button');
+    w.className='rx';b.className='e';k.className='k';c.className='c';d.className='d';k.textContent=ymd(x.from)+'-';d.textContent='削除';d.setAttribute('aria-label',x.name+' を削除');
+    b.append(k,c);
+    const n=document.createElement('b'),s=document.createElement('div');n.textContent=x.name;c.append(n,[x.dose&&x.dose+'mg',x.cnt&&x.cnt+'錠'].filter(Boolean).join('　'));
+    s.className='s';s.textContent=[x.when,x.ill].filter(Boolean).join('　');if(s.textContent)b.append(s);
+    w.append(b,d);d.onclick=()=>rxDel(x);
+    b.onclick=()=>{rxEdit=x.id;$('rxd').value=x.from;for(const f in RXF)$(RXF[f]).value=x[f]||'';$('rxs').textContent='保存';$('rxdel').hidden=$('rxx').hidden=false;rxCalc();scrollTo(0,0)};return w}));
 }
-['rxd','rxt'].forEach(i=>$(i).addEventListener('input',rxCalc));
+['rxd',...Object.values(RXF)].forEach(i=>$(i).addEventListener('input',rxCalc));
 $('rxf').addEventListener('submit',e=>{
-  e.preventDefault();if($('rxs').disabled)return;const from=$('rxd').value,text=$('rxt').value.trim();
-  if(rx.some(x=>x.from===from&&(x.kind||'')===rxKind&&x.id!==rxEdit)){$('rxe').textContent='この日からの薬は記録済みです';return}
-  if(rxEdit)Object.assign(rx.find(x=>x.id===rxEdit),{from,text,kind:rxKind});else rx.push({id:Date.now().toString(36),from,text,kind:rxKind});
+  e.preventDefault();if($('rxs').disabled)return;const o=rxGet();Object.assign(o,{from:$('rxd').value,kind:rxKind});
+  if(rxEdit)Object.assign(rx.find(x=>x.id===rxEdit),o);else rx.push({id:Date.now().toString(36),...o});
   store();document.activeElement.blur();rxClear();rxDraw();if(!saveOK)$('rxe').textContent='この画面では保存が残りません';
 });
 $('rxx').onclick=rxClear;
-$('rxdel').onclick=()=>{if(confirm('この薬の記録を削除しますか？')){rx=rx.filter(x=>x.id!==rxEdit);store();rxClear();rxDraw()}};
+function rxDel(x){if(!confirm(`「${x.name}」を削除しますか？`))return;rx=rx.filter(y=>y.id!==x.id);store();if(rxEdit===x.id)rxClear();rxDraw();if(!saveOK)$('rxe').textContent='この画面では保存が残りません'}
+$('rxdel').onclick=()=>rxDel(rx.find(x=>x.id===rxEdit));
 function go(s){tab=s;['rec','graph','list','rx'].forEach(x=>$('s-'+x).hidden=x!==s);
   document.querySelectorAll('nav button').forEach(b=>b.dataset.s===s?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));draw()}
 document.querySelector('nav').onclick=e=>{const s=e.target.dataset.s;if(s){if(edit)clear();if(rxEdit||s!=='rx')rxClear();go(s);scrollTo(0,0)}};
@@ -292,17 +301,17 @@ $('rf').onchange=async()=>{
   const num=v=>v===null||typeof v==='number'&&isFinite(v);
   const ok=x&&x.app==='pulse2'&&Array.isArray(x.data)&&x.med&&typeof x.med==='object'&&!Array.isArray(x.med)
     &&x.data.every(y=>y&&/^\w+$/.test(y.id)&&/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(y.at)&&Array.isArray(y.r)&&y.r.length>0&&y.r.length<3&&y.r.every(q=>Array.isArray(q)&&q.length===3&&q.every(num)&&q[0]!==null&&q[1]!==null))
-    &&(x.rx===undefined||Array.isArray(x.rx)&&x.rx.every(y=>y&&/^\w+$/.test(y.id)&&/^\d{4}-\d\d-\d\d$/.test(y.from)&&typeof y.text==='string'&&[undefined,'','o'].includes(y.kind)))
+    &&(x.rx===undefined||Array.isArray(x.rx)&&x.rx.every(y=>y&&/^\w+$/.test(y.id)&&/^\d{4}-\d\d-\d\d$/.test(y.from)&&Object.keys(RXF).every(f=>y[f]===undefined||typeof y[f]==='string')&&[undefined,'','o'].includes(y.kind)))
     &&Object.keys(x.med).every(k=>/^\d{4}-\d\d-\d\d$/.test(k));
   if(!ok){toast('Pulse2 のバックアップではありません');return}
   if((data.length||Object.keys(med).length||rx.length)&&!confirm('いまの記録を、このバックアップの内容に置き換えますか？'))return;
-  data=x.data;med=x.med;if(x.rx)rx=x.rx;store();clear();rxClear();draw();toast(saveOK?'復元しました':'保存できませんでした');
+  data=x.data;med=x.med;if(x.rx)rx=x.rx.filter(y=>y.name);store();clear();rxClear();draw();toast(saveOK?'復元しました':'保存できませんでした');
 };
 clear();rxSeg('');rxClear();go('rec');
 // 立ち上げるたび（裏から戻った時も）GitHub の新しい版を確かめる。新しければ、入力中でない時に切り替える
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
   const had=!!navigator.serviceWorker.controller;let fresh=false;
-  const swap=()=>{if(fresh&&!edit&&!rxEdit&&!$('rxt').value&&inp.every(i=>!i.value))location.reload()};
+  const swap=()=>{if(fresh&&!edit&&!rxEdit&&Object.values(RXF).every(i=>!$(i).value)&&inp.every(i=>!i.value))location.reload()};
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(g=>{
     const chk=()=>g.update().catch(()=>{});chk();
     document.addEventListener('visibilitychange',()=>{if(!document.hidden){swap();chk()}});
