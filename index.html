@@ -38,10 +38,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--sys);outline-of
 .err{color:#b3261e;font-size:13px;text-align:center}
 .err:not(:empty){margin-top:10px}
 .day{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--sub);margin:12px 0 6px 4px}
-.med{display:flex;align-items:center;gap:7px;height:44px;padding:0 14px 0 10px;border-radius:22px;background:#fff;font-size:15px;color:var(--sub)}
-.med:before{content:"";width:22px;height:22px;border-radius:50%;border:2px solid #b9c2ce}
-.med[aria-pressed=true]{color:var(--ink);font-weight:600}
-.med[aria-pressed=true]:before{border-color:#0b7f5c;background:#0b7f5c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M4 9.5l3.3 3.3L14 6' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/18px}
+.meds{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.ml{margin-right:4px}
+.med{width:40px;height:44px;padding:0;display:flex;align-items:center;justify-content:center}
+.med:before{content:"";flex:none;box-sizing:border-box;width:28px;height:28px;border-radius:50%;border:3px solid var(--c);background:#fff}
+.med[aria-pressed=true]:before{background:var(--c) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M4 9.5l3.3 3.3L14 6' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px no-repeat}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);vertical-align:-1px;margin-right:4px}
 .list{background:var(--card);border-radius:16px;overflow:hidden}
 .row{display:flex;width:100%;align-items:center;padding:0 14px;height:54px;text-align:left}
 .row+.row{border-top:1px solid var(--line)}
@@ -99,7 +101,7 @@ nav button[aria-current=page]{color:var(--sys);font-weight:700}
 </section>
 <section id="s-graph" hidden>
   <div class="seg" id="seg"><button data-r="7">7日</button><button data-r="30">30日</button></div>
-  <div class="card"><div class="avg" style="border:0;margin:0;padding:0"><span class="l">期間の平均</span><span class="v" id="gv"></span><span class="p" id="gp"></span></div></div>
+  <div class="card"><div class="avg" style="border:0;margin:0;padding:0"><span class="l" id="gl"></span><span class="v" id="gv"></span><span class="p" id="gp"></span></div></div>
   <div class="card"><div id="ch"></div><div class="tip" id="tip"></div></div>
 </section>
 <section id="s-list" hidden>
@@ -125,18 +127,26 @@ nav button[aria-current=page]{color:var(--sys);font-weight:700}
 <div id="toast" role="status"></div>
 <nav><div><button data-s="rec">記録</button><button data-s="graph">グラフ</button><button data-s="list">一覧</button><button data-s="rx">薬</button></div></nav>
 <script>
-const VER='2027.01.01e';
+const VER='2027.01.02';
 const KEY='bp_note_v1',$=q=>document.getElementById(q),p2=n=>String(n).padStart(2,'0');
 // 1件 = {id, at:"2027-01-01T09:00", r:[[上,下,脈],[上,下,脈]]}  測った値をそのまま保存し、平均は表示の時に出す
-// 薬は1日に1つ。{"2027-01-01":1}
+// 飲んだ薬。{"2027-01-01":{薬のid:色の番号}}  色は今の薬の色を使い、薬を削除した後だけ、ここの番号を使う
 const MED='bp_note_med_v1';
-// 薬は [{id, from:"2027-01-01", kind, name, ill, dose, cnt, when}]  kind は "o"＝ほかの薬、""＝血圧の薬
+// 薬は [{id, from:"2027-01-01", kind, name, ill, dose, cnt, when, col}]  col は色の番号（COLS の何番目か）
+//  kind は "o"＝ほかの薬、""＝血圧の薬
 // 01d までの、項目に分かれていない薬の記録は使わない
 const RX='bp_note_rx_v1';
 let rx=[],rxEdit=null,rxKind='',med={},data=[],edit=null,touched=false,range=7,tab='rec',saveOK=true;
 try{data=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
-try{med=JSON.parse(localStorage.getItem(MED))||{}}catch(e){}
+const COLS=['#0b7f5c','#7c4ddb','#e08a00','#d6408f','#0a9cb8','#8a5a33'];
+const medOK=m=>Object.fromEntries(Object.entries(m||{}).filter(([,v])=>v&&typeof v==='object'&&Object.keys(v).length));
+try{med=medOK(JSON.parse(localStorage.getItem(MED)))}catch(e){}
 try{rx=(JSON.parse(localStorage.getItem(RX))||[]).filter(x=>x.name)}catch(e){}
+// 色の丸と、飲んだチェックは、血圧の薬だけ。色は自動で、いちばん使っていない色を順番に付ける
+const rxBP=()=>rx.filter(x=>!x.kind);
+const freeCol=()=>{const c=COLS.map((_,n)=>rxBP().filter(x=>x.col===n).length);return c.indexOf(Math.min(...c))};
+const fixCol=()=>rxBP().forEach(x=>{if(!(x.col in COLS))x.col=freeCol()});fixCol();
+const colOf=(id,c)=>COLS[(rxBP().find(x=>x.id===id)||{col:c}).col];
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem(MED,JSON.stringify(med));localStorage.setItem(RX,JSON.stringify(rx));saveOK=true}catch(e){saveOK=false}};
 const mean=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
 const avg=r=>[0,1,2].map(i=>mean(r.map(x=>x[i]).filter(x=>x!=null)));
@@ -192,11 +202,13 @@ function open(id){
 const row=x=>{const a=avg(x.r);return `<button class="row" data-id="${x.id}"><span class="t">${x.at.slice(11)}</span><span class="v">${bp(a)}</span><span class="p">${a[2]!=null?'脈 '+a[2]:''}</span></button>`};
 function days(keys){
   return keys.map(k=>{const v=data.filter(x=>x.at.startsWith(k)).reverse();
-    return `<div class="day"><span>${dayName(k+'T00:00')}</span><button class="med" data-med="${k}" aria-pressed="${!!med[k]}">薬</button></div>${v.length?`<div class="list">${v.map(row).join('')}</div>`:''}`}).join('');
+    return `<div class="day"><span>${dayName(k+'T00:00')}</span><span class="meds">${rxBP().some(x=>x.from<=k)?'<span class="ml">薬</span>':''}${rxBP().filter(x=>x.from<=k).map(x=>`<button class="med" data-med="${k}" data-rx="${x.id}" style="--c:${COLS[x.col]}" aria-pressed="${!!(med[k]&&x.id in med[k])}"></button>`).join('')}</span></div>${v.length?`<div class="list">${v.map(row).join('')}</div>`:''}`}).join('');
 }
 document.querySelector('main').addEventListener('click',e=>{const m=e.target.closest('[data-med]'),b=e.target.closest('[data-id]');
-  if(m){const k=m.dataset.med;if(med[k])delete med[k];else med[k]=1;store();m.setAttribute('aria-pressed',!!med[k])}
+  if(m){const k=m.dataset.med,i=m.dataset.rx,o=med[k]||(med[k]={}),on=!(i in o);if(on)o[i]=rx.find(x=>x.id===i).col;else{delete o[i];if(!Object.keys(o).length)delete med[k]}store();m.setAttribute('aria-pressed',on)}
   if(b)open(b.dataset.id)});
+// 読み上げ用の名前
+const medName=()=>document.querySelectorAll('[data-rx]').forEach(b=>b.setAttribute('aria-label',rx.find(x=>x.id===b.dataset.rx).name));
 
 function graph(){
   document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===range));
@@ -205,22 +217,25 @@ function graph(){
   // 期間の平均：まず1日ごとに平均し、それを日数で平均する（たくさん測った日に引っ張られないように）
   const byDay={};L.forEach(x=>(byDay[x.at.slice(0,10)]??=[]).push(x.a));
   const g=[0,1,2].map(i=>mean(Object.values(byDay).map(v=>v.map(a=>a[i]).filter(z=>z!=null)).filter(q=>q.length).map(q=>q.reduce((a,b)=>a+b,0)/q.length)));
-  $('gv').innerHTML=bp(g);$('gp').textContent=g[2]!=null?'脈 '+g[2]:'';$('tip').textContent='';
+  $('gl').textContent=range+'日平均';$('gv').innerHTML=bp(g);$('gp').textContent=g[2]!=null?'脈 '+g[2]:'';$('tip').textContent='';
   if(!L.length){$('ch').innerHTML='<div class="empty">この期間の記録はありません</div>';return}
-  const W=340,H=280,l=30,r=10,t=8,b=38,all=L.flatMap(x=>[x.a[0],x.a[1]]);
+  // 期間内に飲んだ血圧の薬を、1種類1段で縦に並べる
+  const inR=Object.keys(med).filter(k=>new Date(k+'T00:00')>=s),used=new Map();inR.forEach(k=>Object.entries(med[k]).forEach(([i,c])=>used.set(i,c)));
+  const ids=[...rxBP().map(x=>x.id).filter(i=>used.has(i)),...[...used.keys()].filter(i=>!rxBP().some(x=>x.id===i))],SP=11,ex=Math.max(0,ids.length-1)*SP;
+  const W=340,H=280+ex,l=30,r=10,t=8,b=38+ex,all=L.flatMap(x=>[x.a[0],x.a[1]]);
   const top=Math.max(...all),lo=Math.min(50,Math.floor(Math.min(...all)/50)*50),hi=top>220?Math.ceil(top/50)*50:220;
   const e=new Date();e.setHours(24,0,0,0);
   const f=new Date(L[0].t);f.setHours(0,0,0,0);
   const x0=range?s.getTime():f.getTime(),x1=Math.max(e.getTime(),L.at(-1).t);
   const X=v=>l+(v-x0)/(x1-x0)*(W-l-r),Y=v=>t+(hi-v)/(hi-lo)*(H-t-b);
   let o='';
-  const tk=[];for(let v=lo;v<=hi;v+=50)tk.push(v);if(tk.at(-1)!==hi)tk.push(hi);
-  for(const v of tk)o+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" ${v===150?'stroke="#d3323b" stroke-width="1.5"':'stroke="#e2e7ee"'}/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
-  const n=Math.round((x1-x0)/864e5),st=Math.max(1,Math.ceil(n/7));
-  for(let i=0;i<n;i+=st){const d=new Date(x0);d.setDate(d.getDate()+i);const nx=new Date(d);nx.setDate(nx.getDate()+1);o+=`<text x="${(X(d)+X(nx))/2}" y="${H-6}" text-anchor="middle">${d.getMonth()+1}/${d.getDate()}</text>`}
-  // 薬を飲んだ日は、日付の上に緑の印
-  for(let i=0;i<n;i++){const d=new Date(x0);d.setDate(d.getDate()+i);if(!med[`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`])continue;
-    const nx=new Date(d);nx.setDate(nx.getDate()+1);o+=`<circle class="md" cx="${(X(d)+X(nx))/2}" cy="${H-26}" r="${Math.max(1,Math.min(4,(W-l-r)/n*.35))}" fill="#0b7f5c"/>`}
+  // 横線は10ごと、数字は50ごとと一番上
+  for(let v=lo;v<=hi;v+=10)o+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===150?'#d3323b':'#e2e7ee'}"/>${v%50&&v!==hi?'':`<text x="${l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`}`;
+  const n=Math.round((x1-x0)/864e5);
+  for(let i=0;i<n;i++){const d=new Date(x0);d.setDate(d.getDate()+i);if(n>10&&d.getDate()%10)continue;const nx=new Date(d);nx.setDate(nx.getDate()+1);if(n>10)o+=`<line x1="${(X(d)+X(nx))/2}" x2="${(X(d)+X(nx))/2}" y1="${t}" y2="${H-b}" stroke="#c3cbd6"/>`;o+=`<text x="${(X(d)+X(nx))/2}" y="${H-6}" text-anchor="middle">${d.getMonth()+1}/${d.getDate()}</text>`}
+  // 薬を飲んだ日は、日付の上にその薬の色の印
+  for(let i=0;i<n;i++){const d=new Date(x0);d.setDate(d.getDate()+i);const m=med[`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`];if(!m)continue;
+    const nx=new Date(d);nx.setDate(nx.getDate()+1);ids.forEach((id,j)=>{if(id in m)o+=`<circle class="md" cx="${(X(d)+X(nx))/2}" cy="${H-26-ex+j*SP}" r="${Math.max(1,Math.min(4,(W-l-r)/n*.35))}" fill="${colOf(id,m[id])}"/>`})}
   // 1日ごとに、いちばん低い値からいちばん高い値までを薄い帯で表し、その上に1日の平均を線でつなぐ
   const days=new Map();L.forEach(x=>{const k=x.at.slice(0,10);days.has(k)||days.set(k,[]);days.get(k).push(x.a)});
   const bw=Math.max(1.6,Math.min(12,(W-l-r)/n*.7));
@@ -237,7 +252,7 @@ function graph(){
   const sv=$('ch').firstChild,pick=ev=>{const q=sv.getBoundingClientRect(),m=(ev.clientX-q.left)/q.width*W;
     const k=D.reduce((a,c)=>Math.abs(c.x-m)<Math.abs(a.x-m)?c:a),c=$('cx'),f=q=>q[0]===q[1]?q[0]:q[0]+'〜'+q[1];
     c.setAttribute('x1',k.x);c.setAttribute('x2',k.x);c.setAttribute('visibility','visible');
-    $('tip').innerHTML=`${k.d.getMonth()+1}/${k.d.getDate()}　${UP} <b>${f(k.s)}</b>　${DN} <b>${f(k.d2)}</b>${med[k.k]?'　薬 ✓':''}`};
+    $('tip').innerHTML=`${k.d.getMonth()+1}/${k.d.getDate()}　${UP} <b>${f(k.s)}</b>　${DN} <b>${f(k.d2)}</b>${med[k.k]?'　'+ids.filter(i=>i in med[k.k]).map(i=>`<span class="dot" style="--c:${colOf(i,med[k.k][i])}"></span>`).join(''):''}`};
   sv.onpointerdown=pick;sv.onpointermove=pick;
 }
 $('seg').onclick=e=>{if(e.target.dataset.r){range=+e.target.dataset.r;graph()}};
@@ -245,7 +260,7 @@ function draw(){
   const d=new Date(),k=`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
   $('today').innerHTML=days([k]);
   const ks=[...new Set([...data.map(x=>x.at.slice(0,10)),...Object.keys(med)])].sort().reverse();
-  $('lst').innerHTML=ks.length?days(ks):'<div class="empty">まだ記録がありません</div>';
+  $('lst').innerHTML=ks.length?days(ks):'<div class="empty">まだ記録がありません</div>';medName();
   if(tab==='graph')graph();
   rxDraw();
 }
@@ -264,7 +279,7 @@ function rxDraw(){
     const w=document.createElement('div'),b=document.createElement('button'),k=document.createElement('div'),c=document.createElement('div'),d=document.createElement('button');
     w.className='rx';b.className='e';k.className='k';c.className='c';d.className='d';k.textContent=ymd(x.from)+'-';d.textContent='削除';d.setAttribute('aria-label',x.name+' を削除');
     b.append(k,c);
-    const n=document.createElement('b'),s=document.createElement('div');n.textContent=x.name;c.append(n,[x.dose&&x.dose+'mg',x.cnt&&x.cnt+'錠'].filter(Boolean).join('　'));
+    const n=document.createElement('b'),s=document.createElement('div');n.textContent=x.name;if(!x.kind){const dt=document.createElement('span');dt.className='dot';dt.style.setProperty('--c',COLS[x.col]);c.append(dt)}c.append(n,[x.dose&&x.dose+'mg',x.cnt&&x.cnt+'錠'].filter(Boolean).join('　'));
     s.className='s';s.textContent=[x.when,x.ill].filter(Boolean).join('　');if(s.textContent)b.append(s);
     w.append(b,d);d.onclick=()=>rxDel(x);
     b.onclick=()=>{rxEdit=x.id;$('rxd').value=x.from;for(const f in RXF)$(RXF[f]).value=x[f]||'';$('rxs').textContent='保存';$('rxdel').hidden=$('rxx').hidden=false;rxCalc();scrollTo(0,0)};return w}));
@@ -273,7 +288,7 @@ function rxDraw(){
 $('rxf').addEventListener('submit',e=>{
   e.preventDefault();if($('rxs').disabled)return;const o=rxGet();Object.assign(o,{from:$('rxd').value,kind:rxKind});
   if(rxEdit)Object.assign(rx.find(x=>x.id===rxEdit),o);else rx.push({id:Date.now().toString(36),...o});
-  store();document.activeElement.blur();rxClear();rxDraw();if(!saveOK)$('rxe').textContent='この画面では保存が残りません';
+  fixCol();store();document.activeElement.blur();rxClear();rxDraw();if(!saveOK)$('rxe').textContent='この画面では保存が残りません';
 });
 $('rxx').onclick=rxClear;
 function rxDel(x){if(!confirm(`「${x.name}」を削除しますか？`))return;rx=rx.filter(y=>y.id!==x.id);store();if(rxEdit===x.id)rxClear();rxDraw();if(!saveOK)$('rxe').textContent='この画面では保存が残りません'}
@@ -302,10 +317,10 @@ $('rf').onchange=async()=>{
   const ok=x&&x.app==='pulse2'&&Array.isArray(x.data)&&x.med&&typeof x.med==='object'&&!Array.isArray(x.med)
     &&x.data.every(y=>y&&/^\w+$/.test(y.id)&&/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(y.at)&&Array.isArray(y.r)&&y.r.length>0&&y.r.length<3&&y.r.every(q=>Array.isArray(q)&&q.length===3&&q.every(num)&&q[0]!==null&&q[1]!==null))
     &&(x.rx===undefined||Array.isArray(x.rx)&&x.rx.every(y=>y&&/^\w+$/.test(y.id)&&/^\d{4}-\d\d-\d\d$/.test(y.from)&&Object.keys(RXF).every(f=>y[f]===undefined||typeof y[f]==='string')&&[undefined,'','o'].includes(y.kind)))
-    &&Object.keys(x.med).every(k=>/^\d{4}-\d\d-\d\d$/.test(k));
+    &&Object.entries(x.med).every(([k,v])=>/^\d{4}-\d\d-\d\d$/.test(k)&&(v===1||v&&typeof v==='object'&&Object.entries(v).every(([i,c])=>/^\w+$/.test(i)&&Number.isInteger(c)&&c in COLS)));
   if(!ok){toast('Pulse2 のバックアップではありません');return}
   if((data.length||Object.keys(med).length||rx.length)&&!confirm('いまの記録を、このバックアップの内容に置き換えますか？'))return;
-  data=x.data;med=x.med;if(x.rx)rx=x.rx.filter(y=>y.name);store();clear();rxClear();draw();toast(saveOK?'復元しました':'保存できませんでした');
+  data=x.data;med=medOK(x.med);if(x.rx)rx=x.rx.filter(y=>y.name);fixCol();store();clear();rxClear();draw();toast(saveOK?'復元しました':'保存できませんでした');
 };
 clear();rxSeg('');rxClear();go('rec');
 // 立ち上げるたび（裏から戻った時も）GitHub の新しい版を確かめる。新しければ、入力中でない時に切り替える
