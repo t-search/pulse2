@@ -111,23 +111,23 @@ nav button[aria-current=page]{color:var(--sys);font-weight:700}
   <div class="ver" id="ver"></div>
 </section>
 <section id="s-rx" hidden>
-  <form class="card" id="rxf" autocomplete="off" novalidate>
-    <div class="seg" id="rxk"><button type="button" data-k="">血圧の薬</button><button type="button" data-k="o">ほかの薬</button></div>
+  <div class="seg" id="rxk"><button type="button" data-k="">血圧の薬</button><button type="button" data-k="o">ほかの薬</button></div>
+  <form class="card" id="rxf" autocomplete="off" novalidate hidden>
     <div class="when from"><input type="date" id="rxd" aria-label="開始日"><span>から</span></div>
     <div class="f"><label for="rxn">名前</label><input id="rxn" maxlength="60"></div>
     <div class="f"><label for="rxq">疾患</label><input id="rxq" maxlength="60"></div>
     <div class="f"><label for="rxv">容量</label><input id="rxv" inputmode="decimal" maxlength="6"><span>mg</span><label class="n" for="rxc">錠数</label><input id="rxc" inputmode="decimal" maxlength="4"><span>錠</span></div>
     <div class="f"><label for="rxw">タイミング</label><input id="rxw" maxlength="60"></div>
-    <div class="err" id="rxe" role="alert"></div>
-    <div class="two"><button class="btn" id="rxs" disabled>記録する</button><button type="button" class="btn g del" id="rxdel" hidden>削除</button><button type="button" class="btn g x" id="rxx" aria-label="やめる" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+    <div class="two"><button class="btn" id="rxs" disabled>記録する</button><button type="button" class="btn g del" id="rxdel" hidden>削除</button><button type="button" class="btn g x" id="rxx" aria-label="やめる"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
   </form>
-  <div id="rxl"></div>
+  <div id="rxb"><div id="rxl"></div><button type="button" class="btn g" id="rxnew">新規服用薬</button></div>
+  <div class="err" id="rxe" role="alert"></div>
 </section>
 </main>
 <div id="toast" role="status"></div>
 <nav><div><button data-s="rec">記録</button><button data-s="graph">グラフ</button><button data-s="list">一覧</button><button data-s="rx">薬</button></div></nav>
 <script>
-const VER='2027.01.02';
+const VER='2027.01.02b';
 const KEY='bp_note_v1',$=q=>document.getElementById(q),p2=n=>String(n).padStart(2,'0');
 // 1件 = {id, at:"2027-01-01T09:00", r:[[上,下,脈],[上,下,脈]]}  測った値をそのまま保存し、平均は表示の時に出す
 // 飲んだ薬。{"2027-01-01":{薬のid:色の番号}}  色は今の薬の色を使い、薬を削除した後だけ、ここの番号を使う
@@ -272,7 +272,10 @@ const RXF={name:'rxn',ill:'rxq',dose:'rxv',cnt:'rxc',when:'rxw'},rxGet=()=>Objec
 // 容量（mg）と錠数は数字だけ。全角は半角に直す
 ['rxv','rxc'].forEach(i=>$(i).addEventListener('input',()=>{$(i).value=$(i).value.replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/[。,、]/g,'.').replace(/[^\d.]/g,'')}));
 function rxCalc(){$('rxs').disabled=!($('rxd').value&&$('rxn').value.trim());$('rxe').textContent=''}
-function rxClear(){rxEdit=null;$('rxd').value=today();Object.values(RXF).forEach(i=>$(i).value='');$('rxs').textContent='記録する';$('rxdel').hidden=$('rxx').hidden=true;rxCalc()}
+// 入力欄は、［新規服用薬］か一覧の薬を押した時だけ開く。開いている間は一覧を隠す
+function rxOpen(on){$('rxf').hidden=!on;$('rxb').hidden=on;if(on)scrollTo(0,0)}
+$('rxnew').onclick=()=>{rxClear();rxOpen(true)};
+function rxClear(){rxOpen(false);rxEdit=null;$('rxd').value=today();Object.values(RXF).forEach(i=>$(i).value='');$('rxs').textContent='記録する';$('rxdel').hidden=true;rxCalc()}
 // 同じ日からでも何件でも書ける。選んでいるタブの方だけを出す
 function rxDraw(){
   $('rxl').replaceChildren(...rx.filter(x=>(x.kind||'')===rxKind).sort((a,b)=>b.from.localeCompare(a.from)).map(x=>{
@@ -282,7 +285,7 @@ function rxDraw(){
     const n=document.createElement('b'),s=document.createElement('div');n.textContent=x.name;if(!x.kind){const dt=document.createElement('span');dt.className='dot';dt.style.setProperty('--c',COLS[x.col]);c.append(dt)}c.append(n,[x.dose&&x.dose+'mg',x.cnt&&x.cnt+'錠'].filter(Boolean).join('　'));
     s.className='s';s.textContent=[x.when,x.ill].filter(Boolean).join('　');if(s.textContent)b.append(s);
     w.append(b,d);d.onclick=()=>rxDel(x);
-    b.onclick=()=>{rxEdit=x.id;$('rxd').value=x.from;for(const f in RXF)$(RXF[f]).value=x[f]||'';$('rxs').textContent='保存';$('rxdel').hidden=$('rxx').hidden=false;rxCalc();scrollTo(0,0)};return w}));
+    b.onclick=()=>{rxEdit=x.id;$('rxd').value=x.from;for(const f in RXF)$(RXF[f]).value=x[f]||'';$('rxs').textContent='保存';$('rxdel').hidden=false;rxCalc();rxOpen(true)};return w}));
 }
 ['rxd',...Object.values(RXF)].forEach(i=>$(i).addEventListener('input',rxCalc));
 $('rxf').addEventListener('submit',e=>{
@@ -326,7 +329,7 @@ clear();rxSeg('');rxClear();go('rec');
 // 立ち上げるたび（裏から戻った時も）GitHub の新しい版を確かめる。新しければ、入力中でない時に切り替える
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
   const had=!!navigator.serviceWorker.controller;let fresh=false;
-  const swap=()=>{if(fresh&&!edit&&!rxEdit&&Object.values(RXF).every(i=>!$(i).value)&&inp.every(i=>!i.value))location.reload()};
+  const swap=()=>{if(fresh&&!edit&&$('rxf').hidden&&inp.every(i=>!i.value))location.reload()};
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(g=>{
     const chk=()=>g.update().catch(()=>{});chk();
     document.addEventListener('visibilitychange',()=>{if(!document.hidden){swap();chk()}});
